@@ -79,7 +79,7 @@ class HealthBar:
     
 class GameSprite(sprite.Sprite):# parent class
     def __init__(self, player_image, player_x, player_y, sice_x, sice_y, player_speed):
-        sprite.Sprite.__init(set)# inherit all methods from the parent class
+        sprite.Sprite.__init__(self)# inherit all methods from the parent class
         self.image = player_image
         self.speed = player_speed
         self.rect = self.image.get_rect()#create rectangle around the sprite
@@ -93,7 +93,7 @@ class GameSprite(sprite.Sprite):# parent class
 
 
 
-class player(GameSprite):
+class Player(GameSprite):
     def __init__(self, player_image, player_x, player_y, sice_x, sice_y, player_speed):
         GameSprite.__init__(self, player_image, player_x, player_y, sice_x, sice_y, player_speed)
         self.bullet_speed = -10
@@ -105,7 +105,7 @@ class player(GameSprite):
     def update(self):
         keys = key.get_pressed()# which key are pressed
 
-        if keys[K_A] and self.rect.x > 5:
+        if keys[K_a] and self.rect.x > 5:
             self.rect.x -= self.speed
 
         if keys[K_d] and self.rect.x <win_width - 50:
@@ -117,7 +117,7 @@ class player(GameSprite):
         if keys[K_s] and self.rect.x < win_width - 70:
             self.rect.y += self.speed
 
-        if keys[k_1]:
+        if keys[K_1]:
             self.image = img_pistol#Update image
             self.shift_x = 8
             self.shift_y = -5
@@ -126,7 +126,7 @@ class player(GameSprite):
             self.current_weapon ="pistol"
             self.weapon_demage = 1#pistol demage
 
-        if keys[k_2]:
+        if keys[K_2]:
             self.image = img_bazooka#Update image
             self.shift_x = -22
             self.shift_y = -15
@@ -136,7 +136,7 @@ class player(GameSprite):
             self.weapon_demage = 3#pistol demage      
 
 
-        if keys[k_3]:
+        if keys[K_3]:
             self.image = img_minigun#Update image
             self.shift_x = -13
             self.shift_y = -11
@@ -159,4 +159,60 @@ class Enemy(GameSprite):
         if self.rect.y > win_height:#when they go over the screen, respawn
             self.rect.x = randint(40, win_width - 50)
             self.rect.y = 0 #take the enemy back to the top
+    def take_damage(self):
+        self.health -= 1
+        return self.health <= 0 # check the negative
 
+
+class Bullet(GameSprite):
+    def update(self):
+        self.rect.y -= self.speed
+
+        if self.rect.y < 0:
+            self.kill()
+
+
+player = Player(img_pistol, 250, 400, 50, 70, 8)
+health_bar = HealthBar(100, 475, 500, 20, base_health)
+
+monsters = sprite.Group()
+bullets = sprite.Group()
+
+finish = False
+run = True
+
+while run:
+    for e in event.get():
+        if e.type == QUIT:
+            run = False
+        elif e.type == KEYDOWN:
+            if e.key == K_SPACE:
+                player.fire()
+
+    if not finish:
+        window.blit(img_back1, (0, 0))
+        player.update()
+        player.reset()
+        health_bar.draw(window)
+        bullets.update()
+
+    spawn_counter += 1
+    if spawn_counter >= spawn_delay and len(momsters) < MAX_RNEIMIES:
+        #LEVEL up
+        if zombies_killed >= ZOMBIES_PER_LEVEL and zombie_level < 3:
+            zombie_level += 1
+            zombies_killed = 0
+
+        if zombie_level == 1:
+            zombie_type = 1
+            zombie_img = img_zombie1
+        elif zombie_level == 2:
+            if randint(1, 10) <= 7:#set 70% for lv2
+                zombie_type = 2
+                zombie_img = img_zombie2
+
+        monsters.draw(window)
+        monsters.update()
+
+    display.update()
+    clock.tick(FPS)
