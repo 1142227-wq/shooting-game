@@ -87,7 +87,7 @@ class GameSprite(sprite.Sprite):# parent class
         self.rect.y = player_y
 
     def reset(self):
-        window.blit(self.image, (self.rect.y, self.rect.x))
+        window.blit(self.image, (self.rect.x, self.rect.y))
 
 
 
@@ -96,6 +96,8 @@ class GameSprite(sprite.Sprite):# parent class
 class Player(GameSprite):
     def __init__(self, player_image, player_x, player_y, sice_x, sice_y, player_speed):
         GameSprite.__init__(self, player_image, player_x, player_y, sice_x, sice_y, player_speed)
+        self.shift_x = -8
+        self.shift_y = -5
         self.bullet_speed = -10
         self.reload_time = 30# 0.5s
         self.reload_counter = 0  
@@ -114,7 +116,7 @@ class Player(GameSprite):
         if keys[K_w] and self.rect.y > 75:
             self.rect.y -= self.speed
 
-        if keys[K_s] and self.rect.x < win_width - 70:
+        if keys[K_s] and self.rect.y < win_height - 70:
             self.rect.y += self.speed
 
         if keys[K_1]:
@@ -148,6 +150,11 @@ class Player(GameSprite):
         if self.reload_counter > 0:
             self.reload_counter -= 1
 
+    def fire(self):
+        if self.reload_counter == 0:#Only fine if reload
+            bullet = Bullet(img_bullet, self.rect.centerx + self.shift_x, self.rect.top + self.shift_y, 15, 20, self.bullet_speed)
+            bullets.add(bullet)
+            self.reload_counter = self.reload_time#Start reload
 class Enemy(GameSprite):
     def __init__(self, player_image, player_x, player_y, sice_x, sice_y, player_speed, zombie_type=1):
         super().__init__(player_image, player_x, player_y, sice_x, sice_y, player_speed)
@@ -166,7 +173,7 @@ class Enemy(GameSprite):
 
 class Bullet(GameSprite):
     def update(self):
-        self.rect.y -= self.speed
+        self.rect.y += self.speed
 
         if self.rect.y < 0:
             self.kill()
@@ -194,14 +201,16 @@ while run:
         player.update()
         player.reset()
         health_bar.draw(window)
+        bullets.draw(window)
         bullets.update()
 
     spawn_counter += 1
-    if spawn_counter >= spawn_delay and len(momsters) < MAX_RNEIMIES:
+    if spawn_counter >= spawn_delay and len(monsters) < MAX_ENEMIES:
         #LEVEL up
         if zombies_killed >= ZOMBIES_PER_LEVEL and zombie_level < 3:
             zombie_level += 1
             zombies_killed = 0
+
 
         if zombie_level == 1:
             zombie_type = 1
@@ -210,9 +219,53 @@ while run:
             if randint(1, 10) <= 7:#set 70% for lv2
                 zombie_type = 2
                 zombie_img = img_zombie2
+            else:
+                zombie_type = 1
+                zombie_img = img_zombie1
 
-        monsters.draw(window)
-        monsters.update()
+        else:
+            rand = randint(1, 10)
+            if rand <= 5:
+                zombie_type = 3
+                zombie_img = img_zombie3
+            elif rand <= 8:
+                zombie_type = 2
+                zombie_img = img_zombie2
+            else:
+                zombie_type = 1
+                zombie_img = img_zombie1
+
+        monster = Enemy(zombie_img, randint(40, win_width - 50), -30, 50, 50, randint(1, 2), zombie_type)
+        monsters.add(monster)
+        spawn_counter = 0
+        spawn_delay = randint(30, 60)#the time to wait to spawn next monster
+
+    monsters.draw(window)
+    monsters.update()
+
+    for monster in monsters:
+        if monster.rect.bottom >= win_height - 40:# if the monster go the screen
+            if health_bar.decrease_health():#check if the user die
+                finish = True#stop the game
+            monsters.remove(monster)
+
+    #check the collision between bullets and monsters
+    for bullet in bullets:
+        for monster in monsters:
+            if sprite.collide_rect(bullet, monster):
+                bullets.remove(bullet)# made the bullet disappear
+                monster.health -= player.weapon_demage
+                if monster.health <= 0:#if the zombie die
+                    destroy_effect.play()
+                    monsters.remove(monster)
+                    score += monster.zombie_type
+                    zombies_killed += 1
+
+                break
+
+
+
+
 
     display.update()
     clock.tick(FPS)
